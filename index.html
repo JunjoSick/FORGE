@@ -5,1686 +5,1059 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FORGE — Media Transformer</title>
 
-  <!-- Cross-Origin Isolation bootstrap (needed for FFmpeg.wasm / SharedArrayBuffer) -->
   <script>
     if (!crossOriginIsolated && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./coi-serviceworker.js').then(reg => {
-        if (reg.active && !navigator.serviceWorker.controller) {
-          window.location.reload();
-        }
-      }).catch(console.error);
-      navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload());
+      navigator.serviceWorker
+        .register('./coi-serviceworker.js')
+        .then((reg) => {
+          if (reg.active && !navigator.serviceWorker.controller) {
+            window.location.reload();
+          }
+        })
+        .catch(console.error);
+      navigator.serviceWorker.addEventListener('controllerchange', () =>
+        window.location.reload()
+      );
     }
   </script>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
-
-<style>
-/* ===================================================================
-   FORGE — DESIGN SYSTEM
-   "Dark Foundry" aesthetic: industrial, high-voltage, purposeful
-=================================================================== */
-
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-:root {
-  --bg:            #04040a;
-  --bg-2:          #08080f;
-  --surface:       #0c0c18;
-  --surface-2:     #101022;
-  --border:        #181830;
-  --border-hi:     #282850;
-  --border-act:    #3a3a70;
-
-  --fire:          #ff4500;
-  --fire-2:        #ff7020;
-  --fire-3:        #ffaa44;
-  --fire-glow:     rgba(255,69,0,0.25);
-
-  --volt:          #3a6eff;
-  --volt-2:        #60a0ff;
-  --volt-glow:     rgba(58,110,255,0.2);
-
-  --green:         #00ffaa;
-  --green-dim:     rgba(0,255,170,0.1);
-  --amber:         #ffc107;
-  --red:           #ff4444;
-
-  --text:          #a8a0c0;
-  --text-dim:      #3a3858;
-  --text-mid:      #6860a0;
-  --text-hi:       #e0d8ff;
-  --white:         #f8f4ff;
-
-  --radius:        10px;
-  --radius-sm:     6px;
-  --transition:    0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-html { height: 100%; scroll-behavior: smooth; }
-
-body {
-  min-height: 100%;
-  font-family: 'Syne', sans-serif;
-  font-size: 14px;
-  background-color: var(--bg);
-  color: var(--text);
-  line-height: 1.5;
-  overflow-x: hidden;
-  position: relative;
-}
-
-/* ── Animated grid background ── */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(58,110,255,0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(58,110,255,0.03) 1px, transparent 1px);
-  background-size: 48px 48px;
-  pointer-events: none;
-  z-index: 0;
-}
-
-/* ── Gradient orbs ── */
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 70% 50% at 5% 15%, rgba(255,69,0,0.06) 0%, transparent 60%),
-    radial-gradient(ellipse 60% 40% at 95% 85%, rgba(58,110,255,0.05) 0%, transparent 60%),
-    radial-gradient(ellipse 40% 30% at 50% 50%, rgba(255,69,0,0.02) 0%, transparent 70%);
-  pointer-events: none;
-  z-index: 0;
-}
-
-/* ── Scanlines ── */
-#scanlines {
-  position: fixed;
-  inset: 0;
-  background: repeating-linear-gradient(
-    0deg, transparent, transparent 2px,
-    rgba(0,0,0,0.04) 2px, rgba(0,0,0,0.04) 4px
-  );
-  pointer-events: none;
-  z-index: 9999;
-  mix-blend-mode: multiply;
-}
-
-/* ── All content above bg layers ── */
-header, main, footer, #loader { position: relative; z-index: 1; }
-
-
-/* ===================================================================
-   LOADER
-=================================================================== */
-#loader {
-  position: fixed;
-  inset: 0;
-  z-index: 10000;
-  background: var(--bg);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 24px;
-  transition: opacity 0.6s ease, visibility 0.6s;
-}
-
-#loader.fade-out { opacity: 0; visibility: hidden; }
-
-.loader-logo {
-  font-family: 'Big Shoulders Display', sans-serif;
-  font-weight: 900;
-  font-size: 120px;
-  line-height: 1;
-  letter-spacing: -4px;
-  background: linear-gradient(140deg, var(--fire) 0%, var(--fire-2) 40%, var(--volt-2) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  filter: drop-shadow(0 0 40px rgba(255,69,0,0.5));
-  animation: logo-pulse 2s ease-in-out infinite;
-}
-
-@keyframes logo-pulse {
-  0%, 100% { filter: drop-shadow(0 0 30px rgba(255,69,0,0.4)); }
-  50%       { filter: drop-shadow(0 0 60px rgba(255,69,0,0.7)) drop-shadow(0 0 100px rgba(255,69,0,0.3)); }
-}
-
-.loader-bar-wrap {
-  width: 240px;
-  height: 3px;
-  background: var(--border);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.loader-bar-fill {
-  height: 100%;
-  background: linear-gradient(90deg, var(--fire), var(--volt));
-  border-radius: 2px;
-  animation: loader-sweep 1.8s ease-in-out infinite;
-}
-
-@keyframes loader-sweep {
-  0%   { width: 0%;   transform: translateX(0); }
-  60%  { width: 60%;  }
-  100% { width: 0%;   transform: translateX(400px); }
-}
-
-#loader-msg {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  letter-spacing: 3px;
-  color: var(--text-dim);
-  text-transform: uppercase;
-}
-
-.loader-sparks {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-
-.spark {
-  width: 4px; height: 4px;
-  border-radius: 50%;
-  background: var(--fire);
-  animation: spark-blink 1s ease-in-out infinite;
-}
-.spark:nth-child(2) { background: var(--fire-2); animation-delay: 0.3s; }
-.spark:nth-child(3) { background: var(--volt);   animation-delay: 0.6s; }
-.spark:nth-child(4) { background: var(--volt-2); animation-delay: 0.9s; }
-
-@keyframes spark-blink {
-  0%, 100% { opacity: 0.2; transform: scale(0.8); }
-  50%       { opacity: 1;   transform: scale(1.4); }
-}
-
-
-/* ===================================================================
-   HEADER
-=================================================================== */
-header {
-  padding: 32px 48px 0;
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.header-logo {
-  font-family: 'Big Shoulders Display', sans-serif;
-  font-weight: 900;
-  font-size: 56px;
-  line-height: 1;
-  letter-spacing: -2px;
-  background: linear-gradient(140deg, var(--fire) 0%, var(--fire-2) 50%, var(--volt-2) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  filter: drop-shadow(0 0 16px rgba(255,69,0,0.35));
-}
-
-.header-sub {
-  flex: 1;
-}
-
-.header-sub .title {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 4px;
-  text-transform: uppercase;
-  color: var(--text-mid);
-  margin-bottom: 2px;
-}
-
-.header-sub .subtitle {
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--text-dim);
-  letter-spacing: 1px;
-}
-
-/* ── VU Meter ── */
-.vu-meter {
-  display: flex;
-  gap: 4px;
-  align-items: flex-end;
-  height: 36px;
-  padding-bottom: 2px;
-}
-
-.vu-bar {
-  width: 4px;
-  border-radius: 2px;
-  background: var(--fire);
-  animation: vu var(--d, 0.8s) ease-in-out infinite alternate;
-}
-
-.vu-bar:nth-child(odd)  { background: linear-gradient(180deg, var(--volt-2), var(--volt)); }
-.vu-bar:nth-child(even) { background: linear-gradient(180deg, var(--fire-3), var(--fire)); }
-
-@keyframes vu {
-  from { height: var(--lo, 6px);  opacity: 0.4; }
-  to   { height: var(--hi, 28px); opacity: 1;   }
-}
-
-/* ── Badge ── */
-.wasm-badge {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  background: var(--surface);
-  border: 1px solid var(--border-hi);
-  border-radius: 20px;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  color: var(--text-mid);
-  letter-spacing: 1px;
-  white-space: nowrap;
-}
-
-.wasm-badge .dot {
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  background: var(--text-dim);
-}
-
-.wasm-badge.ready .dot {
-  background: var(--green);
-  box-shadow: 0 0 6px var(--green);
-  animation: dot-pulse 2s ease-in-out infinite;
-}
-
-@keyframes dot-pulse {
-  0%, 100% { box-shadow: 0 0 4px var(--green); }
-  50%       { box-shadow: 0 0 12px var(--green), 0 0 24px rgba(0,255,170,0.3); }
-}
-
-
-/* ===================================================================
-   MAIN LAYOUT
-=================================================================== */
-main {
-  max-width: 880px;
-  margin: 0 auto;
-  padding: 40px 24px 80px;
-}
-
-
-/* ===================================================================
-   DROP ZONE
-=================================================================== */
-#drop-zone {
-  position: relative;
-  border: 2px dashed var(--border-hi);
-  border-radius: var(--radius);
-  padding: 56px 40px;
-  text-align: center;
-  cursor: pointer;
-  transition: all var(--transition);
-  background: var(--surface);
-  overflow: hidden;
-  user-select: none;
-}
-
-/* Animated corner accents */
-#drop-zone::before, #drop-zone::after {
-  content: '';
-  position: absolute;
-  width: 40px; height: 40px;
-  border-color: var(--fire);
-  border-style: solid;
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-#drop-zone::before { top: 10px; left: 10px; border-width: 2px 0 0 2px; border-radius: 4px 0 0 0; }
-#drop-zone::after  { bottom: 10px; right: 10px; border-width: 0 2px 2px 0; border-radius: 0 0 4px 0; }
-
-#drop-zone:hover::before,
-#drop-zone:hover::after,
-#drop-zone.drag-over::before,
-#drop-zone.drag-over::after { opacity: 1; }
-
-#drop-zone:hover,
-#drop-zone.drag-over {
-  border-color: var(--fire);
-  border-style: solid;
-  background: var(--surface-2);
-  box-shadow: 0 0 0 1px rgba(255,69,0,0.1),
-              0 0 40px rgba(255,69,0,0.08),
-              inset 0 0 40px rgba(255,69,0,0.03);
-}
-
-#drop-zone.drag-over {
-  transform: scale(1.005);
-}
-
-.drop-glow {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 60% 40% at 50% 50%, rgba(255,69,0,0.06), transparent 70%);
-  opacity: 0;
-  transition: opacity 0.3s;
-  pointer-events: none;
-}
-
-#drop-zone:hover .drop-glow,
-#drop-zone.drag-over .drop-glow { opacity: 1; }
-
-.drop-icon-wrap {
-  width: 72px; height: 72px;
-  margin: 0 auto 24px;
-  border: 1px solid var(--border-hi);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--surface-2);
-  transition: all var(--transition);
-  position: relative;
-}
-
-#drop-zone:hover .drop-icon-wrap,
-#drop-zone.drag-over .drop-icon-wrap {
-  border-color: var(--fire);
-  box-shadow: 0 0 20px rgba(255,69,0,0.25);
-  transform: scale(1.08);
-}
-
-.drop-icon-wrap svg {
-  width: 30px; height: 30px;
-  color: var(--text-mid);
-  transition: color var(--transition);
-}
-
-#drop-zone:hover .drop-icon-wrap svg,
-#drop-zone.drag-over .drop-icon-wrap svg { color: var(--fire); }
-
-.drop-title {
-  font-family: 'Big Shoulders Display', sans-serif;
-  font-weight: 800;
-  font-size: 30px;
-  letter-spacing: 1px;
-  color: var(--text-hi);
-  margin-bottom: 10px;
-  transition: color var(--transition);
-}
-
-#drop-zone:hover .drop-title { color: var(--white); }
-
-.drop-sub {
-  font-size: 12px;
-  color: var(--text-dim);
-  letter-spacing: 1px;
-  font-weight: 500;
-}
-
-.drop-formats {
-  margin-top: 20px;
-  display: flex;
-  gap: 8px;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-
-.fmt-tag {
-  padding: 3px 8px;
-  background: var(--bg-2);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  color: var(--text-dim);
-  letter-spacing: 1px;
-}
-
-#file-input { display: none; }
-
-
-/* ===================================================================
-   FILE INFO BAR
-=================================================================== */
-#file-bar {
-  display: none;
-  margin-top: 14px;
-  padding: 14px 20px;
-  background: var(--surface);
-  border: 1px solid var(--border-hi);
-  border-radius: var(--radius-sm);
-  align-items: center;
-  gap: 14px;
-  animation: slide-in 0.3s ease;
-}
-
-#file-bar.show { display: flex; }
-
-@keyframes slide-in {
-  from { opacity: 0; transform: translateY(-8px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-#file-icon-display { font-size: 28px; flex-shrink: 0; }
-
-.file-meta-wrap { flex: 1; min-width: 0; }
-
-#file-name-label {
-  font-weight: 700;
-  color: var(--text-hi);
-  font-size: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-bottom: 3px;
-}
-
-#file-details-label {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  color: var(--text-dim);
-}
-
-.btn-ghost {
-  padding: 6px 14px;
-  background: transparent;
-  border: 1px solid var(--border-hi);
-  border-radius: var(--radius-sm);
-  color: var(--text-mid);
-  font-family: 'Syne', sans-serif;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: all var(--transition);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.btn-ghost:hover { border-color: var(--fire); color: var(--fire); }
-
-
-/* ===================================================================
-   SECTION HEADER
-=================================================================== */
-.section-head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: 40px 0 18px;
-}
-
-.section-head .label {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 4px;
-  text-transform: uppercase;
-  color: var(--text-mid);
-  white-space: nowrap;
-}
-
-.section-head .line {
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, var(--border-hi), transparent);
-}
-
-.section-head .count {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  color: var(--text-dim);
-}
-
-
-/* ===================================================================
-   PRESET GRID
-=================================================================== */
-#presets-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
-  gap: 10px;
-}
-
-.preset {
-  padding: 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: all var(--transition);
-  position: relative;
-  overflow: hidden;
-}
-
-.preset::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, rgba(255,69,0,0.06), transparent);
-  opacity: 0;
-  transition: opacity var(--transition);
-}
-
-.preset:hover {
-  border-color: var(--border-act);
-  background: var(--surface-2);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(0,0,0,0.3);
-}
-
-.preset:hover::after { opacity: 1; }
-
-.preset.active {
-  border-color: var(--fire);
-  background: var(--surface-2);
-  box-shadow: 0 0 0 1px rgba(255,69,0,0.15),
-              0 4px 20px rgba(255,69,0,0.12);
-}
-
-.preset.active::after { opacity: 1; }
-
-.preset-badge {
-  position: absolute;
-  top: 10px; right: 10px;
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  background: var(--fire);
-  opacity: 0;
-  transition: opacity var(--transition);
-  box-shadow: 0 0 8px var(--fire);
-}
-
-.preset.active .preset-badge { opacity: 1; }
-
-.preset-icon { font-size: 22px; margin-bottom: 10px; display: block; }
-
-.preset-name {
-  font-weight: 700;
-  font-size: 13px;
-  color: var(--text-hi);
-  margin-bottom: 4px;
-  line-height: 1.2;
-}
-
-.preset-desc {
-  font-size: 11px;
-  color: var(--text-dim);
-  line-height: 1.4;
-}
-
-/* ── Trim Options ── */
-#trim-panel {
-  display: none;
-  margin-top: 12px;
-  padding: 16px 20px;
-  background: var(--surface);
-  border: 1px solid var(--border-hi);
-  border-left: 3px solid var(--fire);
-  border-radius: var(--radius-sm);
-  gap: 20px;
-  animation: slide-in 0.2s ease;
-}
-
-#trim-panel.show { display: flex; }
-
-.trim-field { display: flex; flex-direction: column; gap: 6px; }
-
-.trim-label {
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 3px;
-  text-transform: uppercase;
-  color: var(--text-dim);
-}
-
-.trim-input {
-  background: var(--surface-2);
-  border: 1px solid var(--border-hi);
-  border-radius: 4px;
-  padding: 8px 12px;
-  color: var(--text-hi);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 14px;
-  width: 130px;
-  outline: none;
-  transition: border-color var(--transition);
-}
-
-.trim-input:focus { border-color: var(--fire); }
-
-
-/* ===================================================================
-   COMMAND EDITOR
-=================================================================== */
-.cmd-wrap {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  transition: border-color var(--transition);
-}
-
-.cmd-wrap:focus-within { border-color: var(--border-act); }
-
-.cmd-row {
-  display: flex;
-  align-items: stretch;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
-}
-
-.cmd-fixed {
-  padding: 14px 16px;
-  background: var(--bg-2);
-  color: var(--text-dim);
-  white-space: nowrap;
-  user-select: none;
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.cmd-fixed.prefix { border-right: 1px solid var(--border); }
-.cmd-fixed.suffix { border-left: 1px solid var(--border); }
-
-.cmd-fixed .kw  { color: var(--volt-2); }
-.cmd-fixed .arg { color: var(--fire-3); }
-.cmd-fixed .out { color: var(--green); }
-
-#cmd-args {
-  flex: 1;
-  background: transparent;
-  border: none;
-  outline: none;
-  padding: 14px 16px;
-  color: var(--text-hi);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
-  min-width: 0;
-}
-
-#cmd-args::placeholder { color: var(--text-dim); }
-
-.cmd-hint {
-  padding: 10px 16px;
-  background: var(--bg-2);
-  border-top: 1px solid var(--border);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  color: var(--text-dim);
-  line-height: 1.8;
-}
-
-.cmd-hint strong { color: var(--text-mid); font-style: normal; }
-
-
-/* ── Output row ── */
-.output-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-top: 12px;
-}
-
-.output-row .out-label {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 3px;
-  text-transform: uppercase;
-  color: var(--text-dim);
-  white-space: nowrap;
-}
-
-#out-name {
-  flex: 1;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 10px 14px;
-  color: var(--text-hi);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 13px;
-  outline: none;
-  transition: border-color var(--transition);
-}
-
-#out-name:focus { border-color: var(--volt); }
-
-
-/* ===================================================================
-   FORGE BUTTON
-=================================================================== */
-#forge-btn {
-  width: 100%;
-  margin-top: 28px;
-  padding: 20px 24px;
-  background: linear-gradient(135deg, #cc3300 0%, var(--fire) 50%, #ff6600 100%);
-  border: none;
-  border-radius: var(--radius);
-  color: var(--white);
-  font-family: 'Big Shoulders Display', sans-serif;
-  font-weight: 900;
-  font-size: 28px;
-  letter-spacing: 4px;
-  text-transform: uppercase;
-  cursor: pointer;
-  position: relative;
-  overflow: hidden;
-  transition: all 0.3s ease;
-  box-shadow: 0 4px 32px rgba(255,69,0,0.3), inset 0 1px 0 rgba(255,255,255,0.1);
-}
-
-#forge-btn::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, transparent 60%);
-  pointer-events: none;
-}
-
-/* Shimmer animation */
-#forge-btn::after {
-  content: '';
-  position: absolute;
-  top: 0; left: -100%;
-  width: 100%; height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
-  transition: left 0.5s ease;
-}
-
-#forge-btn:hover:not(:disabled)::after { left: 100%; }
-
-#forge-btn:hover:not(:disabled) {
-  transform: translateY(-3px);
-  box-shadow: 0 10px 48px rgba(255,69,0,0.5), 0 4px 16px rgba(255,69,0,0.3);
-}
-
-#forge-btn:active:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 20px rgba(255,69,0,0.3);
-}
-
-#forge-btn:disabled {
-  background: var(--surface-2);
-  color: var(--text-dim);
-  cursor: not-allowed;
-  box-shadow: none;
-  border: 1px solid var(--border);
-}
-
-#forge-btn.running {
-  background: linear-gradient(135deg, #0a0a28, #101040);
-  border: 1px solid var(--border-act);
-  color: var(--volt-2);
-  animation: btn-running 1.8s ease-in-out infinite;
-  cursor: not-allowed;
-  box-shadow: 0 0 30px rgba(58,110,255,0.2);
-}
-
-@keyframes btn-running {
-  0%, 100% { box-shadow: 0 0 20px rgba(58,110,255,0.15); }
-  50%       { box-shadow: 0 0 50px rgba(58,110,255,0.35), 0 0 80px rgba(58,110,255,0.1); }
-}
-
-.btn-spinner {
-  display: inline-block;
-  width: 18px; height: 18px;
-  border: 2px solid rgba(98,160,255,0.3);
-  border-top-color: var(--volt-2);
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-  vertical-align: middle;
-  margin-right: 10px;
-}
-
-@keyframes spin { to { transform: rotate(360deg); } }
-
-
-/* ===================================================================
-   PROGRESS
-=================================================================== */
-#progress-wrap {
-  display: none;
-  margin-top: 20px;
-}
-
-#progress-wrap.show { display: block; }
-
-.progress-header {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-
-.progress-label {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 3px;
-  text-transform: uppercase;
-  color: var(--text-dim);
-}
-
-#progress-pct {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
-  color: var(--volt-2);
-  font-weight: 700;
-}
-
-.progress-track {
-  height: 3px;
-  background: var(--border);
-  border-radius: 2px;
-  overflow: hidden;
-  position: relative;
-}
-
-#progress-fill {
-  height: 100%;
-  width: 0%;
-  background: linear-gradient(90deg, var(--fire), var(--fire-2), var(--volt-2));
-  border-radius: 2px;
-  transition: width 0.4s ease;
-  box-shadow: 0 0 8px rgba(255,69,0,0.5);
-  position: relative;
-}
-
-#progress-fill::after {
-  content: '';
-  position: absolute;
-  right: 0; top: -2px;
-  width: 6px; height: 7px;
-  background: white;
-  border-radius: 50%;
-  box-shadow: 0 0 8px white;
-  opacity: 0.8;
-}
-
-
-/* ===================================================================
-   TERMINAL
-=================================================================== */
-#terminal {
-  display: none;
-  margin-top: 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  animation: slide-in 0.3s ease;
-}
-
-#terminal.show { display: block; }
-
-.term-titlebar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
-  background: var(--bg-2);
-  border-bottom: 1px solid var(--border);
-}
-
-.tcircle {
-  width: 10px; height: 10px;
-  border-radius: 50%;
-}
-.tcircle.red    { background: #ff5f57; }
-.tcircle.yellow { background: #febc2e; }
-.tcircle.green  { background: #28c840; }
-
-.term-label {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  color: var(--text-dim);
-  margin-left: 6px;
-  flex: 1;
-}
-
-.term-clear {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  color: var(--text-dim);
-  cursor: pointer;
-  padding: 2px 6px;
-  border-radius: 3px;
-  transition: all var(--transition);
-  background: none;
-  border: none;
-}
-
-.term-clear:hover { background: var(--border); color: var(--text); }
-
-#term-out {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  padding: 14px 16px;
-  height: 220px;
-  overflow-y: auto;
-  line-height: 1.7;
-  background: var(--surface);
-}
-
-.tl { display: block; }
-.tl.info     { color: var(--text-dim); }
-.tl.meta     { color: var(--volt-2); }
-.tl.progress { color: var(--green); }
-.tl.warn     { color: var(--amber); }
-.tl.err      { color: var(--red); }
-.tl.cmd      { color: var(--fire-3); }
-
-
-/* ===================================================================
-   DOWNLOAD RESULT
-=================================================================== */
-#result-section {
-  display: none;
-  margin-top: 20px;
-  padding: 22px 24px;
-  background: linear-gradient(135deg,
-    rgba(0,255,170,0.04) 0%,
-    rgba(58,110,255,0.04) 100%);
-  border: 1px solid rgba(0,255,170,0.2);
-  border-radius: var(--radius);
-  align-items: center;
-  gap: 20px;
-  animation: slide-in 0.4s ease;
-}
-
-#result-section.show { display: flex; }
-
-.result-check {
-  width: 48px; height: 48px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, rgba(0,255,170,0.15), rgba(58,110,255,0.1));
-  border: 1px solid rgba(0,255,170,0.3);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 22px;
-  flex-shrink: 0;
-  animation: check-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-@keyframes check-pop {
-  from { transform: scale(0); opacity: 0; }
-  to   { transform: scale(1); opacity: 1; }
-}
-
-.result-info { flex: 1; }
-
-#result-filename {
-  font-weight: 700;
-  color: var(--text-hi);
-  font-size: 14px;
-  margin-bottom: 4px;
-}
-
-#result-size {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  color: var(--green);
-}
-
-#dl-btn {
-  padding: 12px 28px;
-  background: var(--green);
-  border: none;
-  border-radius: var(--radius-sm);
-  color: #001a0d;
-  font-family: 'Big Shoulders Display', sans-serif;
-  font-weight: 900;
-  font-size: 18px;
-  letter-spacing: 2px;
-  cursor: pointer;
-  transition: all 0.2s;
-  white-space: nowrap;
-  flex-shrink: 0;
-  box-shadow: 0 4px 20px rgba(0,255,170,0.2);
-}
-
-#dl-btn:hover {
-  transform: scale(1.04) translateY(-1px);
-  box-shadow: 0 8px 32px rgba(0,255,170,0.4);
-}
-
-
-/* ===================================================================
-   FOOTER
-=================================================================== */
-footer {
-  text-align: center;
-  padding: 40px 24px 60px;
-  font-size: 11px;
-  color: var(--text-dim);
-  line-height: 2;
-}
-
-footer a { color: var(--text-dim); text-decoration: none; transition: color var(--transition); }
-footer a:hover { color: var(--fire); }
-
-.footer-divider {
-  width: 1px; height: 12px;
-  background: var(--border);
-  display: inline-block;
-  vertical-align: middle;
-  margin: 0 12px;
-}
-
-
-/* ===================================================================
-   TOAST
-=================================================================== */
-#toast {
-  position: fixed;
-  bottom: 28px; right: 28px;
-  padding: 12px 20px;
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  font-weight: 600;
-  opacity: 0;
-  transform: translateY(10px) scale(0.96);
-  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-  pointer-events: none;
-  z-index: 10000;
-  max-width: 300px;
-}
-
-#toast.visible {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-}
-
-#toast.success { background: var(--green); color: #001a0d; }
-#toast.error   { background: var(--red);   color: white; }
-#toast.info    { background: var(--volt);  color: white; }
-
-
-/* ===================================================================
-   MISC
-=================================================================== */
-::-webkit-scrollbar { width: 4px; }
-::-webkit-scrollbar-track { background: var(--surface); }
-::-webkit-scrollbar-thumb { background: var(--border-act); border-radius: 2px; }
-
-::selection { background: rgba(255,69,0,0.3); }
-
-/* ── Divider ── */
-.divider {
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--border), transparent);
-  margin: 32px 0;
-}
-
-</style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #04040a;  --bg-2: #08080f;
+      --surface: #0c0c18;  --surface-2: #101022;
+      --border: #181830;  --border-hi: #282850;  --border-act: #3a3a70;
+      --fire: #ff4500;  --fire-2: #ff7020;  --fire-3: #ffaa44;
+      --volt: #3a6eff;  --volt-2: #60a0ff;
+      --green: #00ffaa;  --amber: #ffc107;  --red: #ff4444;
+      --text: #a8a0c0;  --text-dim: #3a3858;  --text-mid: #6860a0;
+      --text-hi: #e0d8ff;  --white: #f8f4ff;
+      --radius: 10px;  --radius-sm: 6px;
+      --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    html { height: 100%; scroll-behavior: smooth; }
+
+    body {
+      min-height: 100%;
+      font-family: "Syne", sans-serif;
+      font-size: 14px;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    body::before {
+      content: "";
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(58,110,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(58,110,255,0.03) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none; z-index: 0;
+    }
+
+    body::after {
+      content: "";
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(ellipse 70% 50% at 5% 15%,  rgba(255,69,0,0.06) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 95% 85%, rgba(58,110,255,0.05) 0%, transparent 60%),
+        radial-gradient(ellipse 40% 30% at 50% 50%, rgba(255,69,0,0.02) 0%, transparent 70%);
+      pointer-events: none; z-index: 0;
+    }
+
+    #scanlines {
+      position: fixed; inset: 0;
+      background: repeating-linear-gradient(
+        0deg, transparent, transparent 2px,
+        rgba(0,0,0,0.04) 2px, rgba(0,0,0,0.04) 4px
+      );
+      pointer-events: none; z-index: 9999; mix-blend-mode: multiply;
+    }
+
+    header, main, footer, #loader { position: relative; z-index: 1; }
+
+    /* ── LOADER ── */
+    #loader {
+      position: fixed; inset: 0; z-index: 10000;
+      background: var(--bg);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px;
+      transition: opacity 0.6s ease, visibility 0.6s;
+    }
+    #loader.fade-out { opacity: 0; visibility: hidden; }
+
+    .loader-logo {
+      font-family: "Big Shoulders Display", sans-serif;
+      font-weight: 900; font-size: 120px; line-height: 1; letter-spacing: -4px;
+      background: linear-gradient(140deg, var(--fire) 0%, var(--fire-2) 40%, var(--volt-2) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      filter: drop-shadow(0 0 40px rgba(255,69,0,0.5));
+      animation: logo-pulse 2s ease-in-out infinite;
+    }
+    @keyframes logo-pulse {
+      0%,100% { filter: drop-shadow(0 0 30px rgba(255,69,0,0.4)); }
+      50%     { filter: drop-shadow(0 0 60px rgba(255,69,0,0.7)) drop-shadow(0 0 100px rgba(255,69,0,0.3)); }
+    }
+
+    .loader-bar-wrap { width: 240px; height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+    .loader-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--fire), var(--volt));
+      border-radius: 2px;
+      animation: loader-sweep 1.8s ease-in-out infinite;
+    }
+    @keyframes loader-sweep {
+      0%   { width: 0%;  transform: translateX(0); }
+      60%  { width: 60%; }
+      100% { width: 0%;  transform: translateX(400px); }
+    }
+
+    #loader-msg {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px; letter-spacing: 3px; color: var(--text-dim); text-transform: uppercase;
+    }
+    .loader-sparks { display: flex; gap: 6px; align-items: center; }
+    .spark {
+      width: 4px; height: 4px; border-radius: 50%; background: var(--fire);
+      animation: spark-blink 1s ease-in-out infinite;
+    }
+    .spark:nth-child(2) { background: var(--fire-2); animation-delay: 0.3s; }
+    .spark:nth-child(3) { background: var(--volt);   animation-delay: 0.6s; }
+    .spark:nth-child(4) { background: var(--volt-2); animation-delay: 0.9s; }
+    @keyframes spark-blink {
+      0%,100% { opacity: 0.2; transform: scale(0.8); }
+      50%     { opacity: 1;   transform: scale(1.4); }
+    }
+
+    /* ── HEADER ── */
+    header { padding: 32px 48px 0; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+
+    .header-logo {
+      font-family: "Big Shoulders Display", sans-serif;
+      font-weight: 900; font-size: 56px; line-height: 1; letter-spacing: -2px;
+      background: linear-gradient(140deg, var(--fire) 0%, var(--fire-2) 50%, var(--volt-2) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      filter: drop-shadow(0 0 16px rgba(255,69,0,0.35));
+    }
+
+    .header-sub { flex: 1; min-width: 180px; }
+    .header-sub .title { font-size: 11px; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; color: var(--text-mid); margin-bottom: 2px; }
+    .header-sub .subtitle { font-size: 11px; color: var(--text-dim); letter-spacing: 1px; }
+
+    .vu-meter { display: flex; gap: 4px; align-items: flex-end; height: 36px; padding-bottom: 2px; }
+    .vu-bar { width: 4px; border-radius: 2px; animation: vu var(--d, 0.8s) ease-in-out infinite alternate; }
+    .vu-bar:nth-child(odd)  { background: linear-gradient(180deg, var(--volt-2), var(--volt)); }
+    .vu-bar:nth-child(even) { background: linear-gradient(180deg, var(--fire-3), var(--fire)); }
+    @keyframes vu {
+      from { height: var(--lo, 6px);  opacity: 0.4; }
+      to   { height: var(--hi, 28px); opacity: 1;   }
+    }
+
+    .wasm-badge {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 12px;
+      background: var(--surface); border: 1px solid var(--border-hi); border-radius: 20px;
+      font-family: "JetBrains Mono", monospace; font-size: 10px; color: var(--text-mid); letter-spacing: 1px; white-space: nowrap;
+    }
+    .wasm-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-dim); }
+    .wasm-badge.ready .dot { background: var(--green); box-shadow: 0 0 6px var(--green); animation: dot-pulse 2s ease-in-out infinite; }
+    @keyframes dot-pulse {
+      0%,100% { box-shadow: 0 0 4px var(--green); }
+      50%     { box-shadow: 0 0 12px var(--green), 0 0 24px rgba(0,255,170,0.3); }
+    }
+
+    /* ── MAIN ── */
+    main { max-width: 880px; margin: 0 auto; padding: 40px 24px 80px; }
+
+    /* ── DROP ZONE ── */
+    #drop-zone {
+      position: relative; border: 2px dashed var(--border-hi); border-radius: var(--radius);
+      padding: 56px 40px; text-align: center; cursor: pointer;
+      transition: all var(--transition); background: var(--surface); overflow: hidden; user-select: none;
+    }
+    #drop-zone::before, #drop-zone::after {
+      content: ""; position: absolute; width: 40px; height: 40px;
+      border-color: var(--fire); border-style: solid; opacity: 0; transition: opacity 0.3s;
+    }
+    #drop-zone::before { top:10px; left:10px; border-width:2px 0 0 2px; border-radius:4px 0 0 0; }
+    #drop-zone::after  { bottom:10px; right:10px; border-width:0 2px 2px 0; border-radius:0 0 4px 0; }
+    #drop-zone:hover::before, #drop-zone:hover::after,
+    #drop-zone.drag-over::before, #drop-zone.drag-over::after { opacity: 1; }
+    #drop-zone:hover, #drop-zone.drag-over {
+      border-color: var(--fire); border-style: solid; background: var(--surface-2);
+      box-shadow: 0 0 0 1px rgba(255,69,0,0.1), 0 0 40px rgba(255,69,0,0.08), inset 0 0 40px rgba(255,69,0,0.03);
+    }
+    #drop-zone.drag-over { transform: scale(1.005); }
+    .drop-glow {
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse 60% 40% at 50% 50%, rgba(255,69,0,0.06), transparent 70%);
+      opacity: 0; transition: opacity 0.3s; pointer-events: none;
+    }
+    #drop-zone:hover .drop-glow, #drop-zone.drag-over .drop-glow { opacity: 1; }
+    .drop-icon-wrap {
+      width: 72px; height: 72px; margin: 0 auto 24px;
+      border: 1px solid var(--border-hi); border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--surface-2); transition: all var(--transition);
+    }
+    #drop-zone:hover .drop-icon-wrap, #drop-zone.drag-over .drop-icon-wrap {
+      border-color: var(--fire); box-shadow: 0 0 20px rgba(255,69,0,0.25); transform: scale(1.08);
+    }
+    .drop-icon-wrap svg { width: 30px; height: 30px; color: var(--text-mid); transition: color var(--transition); }
+    #drop-zone:hover .drop-icon-wrap svg, #drop-zone.drag-over .drop-icon-wrap svg { color: var(--fire); }
+    .drop-title { font-family:"Big Shoulders Display",sans-serif; font-weight:800; font-size:30px; letter-spacing:1px; color:var(--text-hi); margin-bottom:10px; transition:color var(--transition); }
+    #drop-zone:hover .drop-title { color: var(--white); }
+    .drop-sub { font-size:12px; color:var(--text-dim); letter-spacing:1px; font-weight:500; }
+    .drop-formats { margin-top:20px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+    .fmt-tag { padding:3px 8px; background:var(--bg-2); border:1px solid var(--border); border-radius:4px; font-family:"JetBrains Mono",monospace; font-size:10px; color:var(--text-dim); letter-spacing:1px; }
+    #file-input { display: none; }
+
+    /* ── FILE BAR ── */
+    #file-bar { display:none; margin-top:14px; padding:14px 20px; background:var(--surface); border:1px solid var(--border-hi); border-radius:var(--radius-sm); align-items:center; gap:14px; animation:slide-in 0.3s ease; }
+    #file-bar.show { display: flex; }
+    @keyframes slide-in { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+    #file-icon-display { font-size:28px; flex-shrink:0; }
+    .file-meta-wrap { flex:1; min-width:0; }
+    #file-name-label { font-weight:700; color:var(--text-hi); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:3px; }
+    #file-details-label { font-family:"JetBrains Mono",monospace; font-size:11px; color:var(--text-dim); }
+    .btn-ghost { padding:6px 14px; background:transparent; border:1px solid var(--border-hi); border-radius:var(--radius-sm); color:var(--text-mid); font-family:"Syne",sans-serif; font-size:10px; font-weight:700; letter-spacing:2px; text-transform:uppercase; cursor:pointer; transition:all var(--transition); white-space:nowrap; flex-shrink:0; }
+    .btn-ghost:hover { border-color:var(--fire); color:var(--fire); }
+
+    /* ── SECTION HEAD ── */
+    .section-head { display:flex; align-items:center; gap:14px; margin:40px 0 18px; }
+    .section-head .label { font-size:10px; font-weight:700; letter-spacing:4px; text-transform:uppercase; color:var(--text-mid); white-space:nowrap; }
+    .section-head .line { flex:1; height:1px; background:linear-gradient(90deg, var(--border-hi), transparent); }
+
+    /* ── MODE TABS ── */
+    #mode-tabs { display:flex; gap:8px; flex-wrap:wrap; }
+    .mode-tab {
+      padding:14px 20px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm);
+      cursor:pointer; transition:all var(--transition); position:relative; overflow:hidden;
+      display:flex; align-items:center; gap:10px; user-select:none; flex:1; min-width:140px;
+    }
+    .mode-tab::after { content:""; position:absolute; inset:0; background:linear-gradient(135deg,rgba(255,69,0,0.06),transparent); opacity:0; transition:opacity var(--transition); }
+    .mode-tab:hover { border-color:var(--border-act); background:var(--surface-2); transform:translateY(-2px); box-shadow:0 6px 20px rgba(0,0,0,0.3); }
+    .mode-tab:hover::after { opacity:1; }
+    .mode-tab.active { border-color:var(--fire); background:var(--surface-2); box-shadow:0 0 0 1px rgba(255,69,0,0.15), 0 4px 20px rgba(255,69,0,0.12); }
+    .mode-tab.active::after { opacity:1; }
+    .mode-tab .mode-dot { width:6px; height:6px; border-radius:50%; background:var(--text-dim); transition:all var(--transition); flex-shrink:0; }
+    .mode-tab.active .mode-dot { background:var(--fire); box-shadow:0 0 8px var(--fire); }
+    .mode-icon  { font-size:20px; flex-shrink:0; }
+    .mode-label-wrap { flex:1; min-width:0; }
+    .mode-name  { font-weight:700; font-size:13px; color:var(--text-hi); line-height:1.2; }
+    .mode-desc  { font-size:10px; color:var(--text-dim); line-height:1.3; margin-top:2px; }
+
+    /* ── OPTS PANELS ── */
+    .opts-panel { display:none; margin-top:14px; padding:20px 24px; background:var(--surface); border:1px solid var(--border-hi); border-left:3px solid var(--fire); border-radius:var(--radius-sm); animation:slide-in 0.25s ease; }
+    .opts-panel.show { display:block; }
+    .opts-row { display:flex; gap:16px; flex-wrap:wrap; align-items:flex-end; }
+    .opts-row + .opts-row { margin-top:14px; }
+    .opt-field { display:flex; flex-direction:column; gap:6px; }
+    .opt-label { font-size:9px; font-weight:700; letter-spacing:3px; text-transform:uppercase; color:var(--text-dim); }
+    .opt-select, .opt-input { background:var(--surface-2); border:1px solid var(--border-hi); border-radius:4px; padding:9px 12px; color:var(--text-hi); font-family:"JetBrains Mono",monospace; font-size:13px; outline:none; transition:border-color var(--transition); min-width:130px; }
+    .opt-select:focus, .opt-input:focus { border-color:var(--fire); }
+    .opt-select { cursor:pointer; appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236860a0' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 10px center; padding-right:30px; }
+    .opt-select option { background:var(--surface-2); color:var(--text-hi); }
+    .opt-note { font-size:11px; color:var(--text-dim); line-height:1.6; align-self:center; padding-bottom:2px; }
+
+    /* ── PILL GROUP ── */
+    .pill-group { display:flex; gap:6px; flex-wrap:wrap; }
+    .pill { padding:7px 14px; background:var(--surface-2); border:1px solid var(--border); border-radius:20px; font-family:"JetBrains Mono",monospace; font-size:11px; color:var(--text-mid); cursor:pointer; transition:all var(--transition); user-select:none; }
+    .pill:hover { border-color:var(--border-act); color:var(--text-hi); }
+    .pill.active { border-color:var(--fire); color:var(--fire); background:rgba(255,69,0,0.08); }
+
+    /* ── COMMAND EDITOR ── */
+    .cmd-wrap { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); overflow:hidden; transition:border-color var(--transition); }
+    .cmd-wrap:focus-within { border-color:var(--border-act); }
+    .cmd-row { display:flex; align-items:stretch; font-family:"JetBrains Mono",monospace; font-size:12px; }
+    .cmd-fixed { padding:14px 16px; background:var(--bg-2); color:var(--text-dim); white-space:nowrap; user-select:none; display:flex; align-items:center; flex-shrink:0; }
+    .cmd-fixed.prefix { border-right:1px solid var(--border); }
+    .cmd-fixed.suffix { border-left:1px solid var(--border); }
+    .cmd-fixed .kw  { color:var(--volt-2); }
+    .cmd-fixed .arg { color:var(--fire-3); }
+    .cmd-fixed .out { color:var(--green);  }
+    #cmd-args { flex:1; background:transparent; border:none; outline:none; padding:14px 16px; color:var(--text-hi); font-family:"JetBrains Mono",monospace; font-size:12px; min-width:0; }
+    #cmd-args::placeholder { color:var(--text-dim); }
+    .cmd-hint { padding:10px 16px; background:var(--bg-2); border-top:1px solid var(--border); font-family:"JetBrains Mono",monospace; font-size:10px; color:var(--text-dim); line-height:1.8; }
+    .cmd-hint strong { color:var(--text-mid); }
+
+    .output-row { display:flex; align-items:center; gap:14px; margin-top:12px; }
+    .output-row .out-label { font-size:10px; font-weight:700; letter-spacing:3px; text-transform:uppercase; color:var(--text-dim); white-space:nowrap; }
+    #out-name { flex:1; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px 14px; color:var(--text-hi); font-family:"JetBrains Mono",monospace; font-size:13px; outline:none; transition:border-color var(--transition); }
+    #out-name:focus { border-color:var(--volt); }
+
+    /* ── FORGE BUTTON ── */
+    #forge-btn {
+      width:100%; margin-top:28px; padding:20px 24px;
+      background:linear-gradient(135deg, #cc3300 0%, var(--fire) 50%, #ff6600 100%);
+      border:none; border-radius:var(--radius); color:var(--white);
+      font-family:"Big Shoulders Display",sans-serif; font-weight:900; font-size:28px; letter-spacing:4px; text-transform:uppercase;
+      cursor:pointer; position:relative; overflow:hidden; transition:all 0.3s ease;
+      box-shadow:0 4px 32px rgba(255,69,0,0.3), inset 0 1px 0 rgba(255,255,255,0.1);
+    }
+    #forge-btn::before { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(255,255,255,0.08) 0%,transparent 60%); pointer-events:none; }
+    #forge-btn::after  { content:""; position:absolute; top:0; left:-100%; width:100%; height:100%; background:linear-gradient(90deg,transparent,rgba(255,255,255,0.08),transparent); transition:left 0.5s ease; }
+    #forge-btn:hover:not(:disabled)::after { left:100%; }
+    #forge-btn:hover:not(:disabled)  { transform:translateY(-3px); box-shadow:0 10px 48px rgba(255,69,0,0.5),0 4px 16px rgba(255,69,0,0.3); }
+    #forge-btn:active:not(:disabled) { transform:translateY(-1px); box-shadow:0 4px 20px rgba(255,69,0,0.3); }
+    #forge-btn:disabled { background:var(--surface-2); color:var(--text-dim); cursor:not-allowed; box-shadow:none; border:1px solid var(--border); }
+    #forge-btn.running { background:linear-gradient(135deg,#0a0a28,#101040); border:1px solid var(--border-act); color:var(--volt-2); animation:btn-running 1.8s ease-in-out infinite; cursor:not-allowed; }
+    @keyframes btn-running { 0%,100%{box-shadow:0 0 20px rgba(58,110,255,0.15);}50%{box-shadow:0 0 50px rgba(58,110,255,0.35),0 0 80px rgba(58,110,255,0.1);} }
+    .btn-spinner { display:inline-block; width:18px; height:18px; border:2px solid rgba(98,160,255,0.3); border-top-color:var(--volt-2); border-radius:50%; animation:spin 0.7s linear infinite; vertical-align:middle; margin-right:10px; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    /* ── PROGRESS ── */
+    #progress-wrap { display:none; margin-top:20px; }
+    #progress-wrap.show { display:block; }
+    .progress-header { display:flex; justify-content:space-between; margin-bottom:10px; }
+    .progress-label { font-size:10px; font-weight:700; letter-spacing:3px; text-transform:uppercase; color:var(--text-dim); }
+    #progress-pct { font-family:"JetBrains Mono",monospace; font-size:12px; color:var(--volt-2); font-weight:700; }
+    .progress-track { height:3px; background:var(--border); border-radius:2px; overflow:hidden; }
+    #progress-fill { height:100%; width:0%; background:linear-gradient(90deg,var(--fire),var(--fire-2),var(--volt-2)); border-radius:2px; transition:width 0.4s ease; box-shadow:0 0 8px rgba(255,69,0,0.5); position:relative; }
+    #progress-fill::after { content:""; position:absolute; right:0; top:-2px; width:6px; height:7px; background:white; border-radius:50%; box-shadow:0 0 8px white; opacity:0.8; }
+
+    /* ── TERMINAL ── */
+    #terminal { display:none; margin-top:10px; border:1px solid var(--border); border-radius:var(--radius-sm); overflow:hidden; animation:slide-in 0.3s ease; }
+    #terminal.show { display:block; }
+    .term-titlebar { display:flex; align-items:center; gap:8px; padding:10px 16px; background:var(--bg-2); border-bottom:1px solid var(--border); }
+    .tcircle { width:10px; height:10px; border-radius:50%; }
+    .tcircle.red    { background:#ff5f57; }
+    .tcircle.yellow { background:#febc2e; }
+    .tcircle.green  { background:#28c840; }
+    .term-label { font-family:"JetBrains Mono",monospace; font-size:10px; color:var(--text-dim); margin-left:6px; flex:1; }
+    .term-clear { font-family:"JetBrains Mono",monospace; font-size:10px; color:var(--text-dim); cursor:pointer; padding:2px 6px; border-radius:3px; transition:all var(--transition); background:none; border:none; }
+    .term-clear:hover { background:var(--border); color:var(--text); }
+    #term-out { font-family:"JetBrains Mono",monospace; font-size:11px; padding:14px 16px; height:220px; overflow-y:auto; line-height:1.7; background:var(--surface); }
+    /* .tl is display:block, so no <br> separators needed */
+    .tl          { display:block; }
+    .tl.info     { color:var(--text-dim); }
+    .tl.meta     { color:var(--volt-2);   }
+    .tl.progress { color:var(--green);    }
+    .tl.warn     { color:var(--amber);    }
+    .tl.err      { color:var(--red);      }
+    .tl.cmd      { color:var(--fire-3);   }
+
+    /* ── RESULT ── */
+    #result-section { display:none; margin-top:20px; padding:22px 24px; background:linear-gradient(135deg,rgba(0,255,170,0.04) 0%,rgba(58,110,255,0.04) 100%); border:1px solid rgba(0,255,170,0.2); border-radius:var(--radius); align-items:center; gap:20px; animation:slide-in 0.4s ease; }
+    #result-section.show { display:flex; }
+    .result-check { width:48px; height:48px; border-radius:50%; background:linear-gradient(135deg,rgba(0,255,170,0.15),rgba(58,110,255,0.1)); border:1px solid rgba(0,255,170,0.3); display:flex; align-items:center; justify-content:center; font-size:22px; flex-shrink:0; animation:check-pop 0.4s cubic-bezier(0.34,1.56,0.64,1); }
+    @keyframes check-pop { from{transform:scale(0);opacity:0;} to{transform:scale(1);opacity:1;} }
+    .result-info { flex:1; }
+    #result-filename { font-weight:700; color:var(--text-hi); font-size:14px; margin-bottom:4px; }
+    #result-size { font-family:"JetBrains Mono",monospace; font-size:11px; color:var(--green); }
+    #dl-btn { padding:12px 28px; background:var(--green); border:none; border-radius:var(--radius-sm); color:#001a0d; font-family:"Big Shoulders Display",sans-serif; font-weight:900; font-size:18px; letter-spacing:2px; cursor:pointer; transition:all 0.2s; white-space:nowrap; flex-shrink:0; box-shadow:0 4px 20px rgba(0,255,170,0.2); }
+    #dl-btn:hover { transform:scale(1.04) translateY(-1px); box-shadow:0 8px 32px rgba(0,255,170,0.4); }
+
+    /* ── FOOTER ── */
+    footer { text-align:center; padding:40px 24px 60px; font-size:11px; color:var(--text-dim); line-height:2; }
+    footer a { color:var(--text-dim); text-decoration:none; transition:color var(--transition); }
+    footer a:hover { color:var(--fire); }
+    .footer-divider { width:1px; height:12px; background:var(--border); display:inline-block; vertical-align:middle; margin:0 12px; }
+
+    /* ── TOAST ── */
+    #toast { position:fixed; bottom:28px; right:28px; padding:12px 20px; border-radius:var(--radius-sm); font-size:13px; font-weight:600; opacity:0; transform:translateY(10px) scale(0.96); transition:all 0.3s cubic-bezier(0.34,1.56,0.64,1); pointer-events:none; z-index:10000; max-width:300px; }
+    #toast.visible { opacity:1; transform:translateY(0) scale(1); }
+    #toast.success { background:var(--green); color:#001a0d; }
+    #toast.error   { background:var(--red);   color:white;   }
+    #toast.info    { background:var(--volt);  color:white;   }
+
+    ::-webkit-scrollbar { width:4px; }
+    ::-webkit-scrollbar-track { background:var(--surface); }
+    ::-webkit-scrollbar-thumb { background:var(--border-act); border-radius:2px; }
+    ::selection { background:rgba(255,69,0,0.3); }
+  </style>
 </head>
 
 <body>
-<div id="scanlines"></div>
+  <div id="scanlines"></div>
 
-<!-- ═══════════════════════════════════════
-     LOADER
-════════════════════════════════════════ -->
-<div id="loader">
-  <div class="loader-logo">FORGE</div>
-  <div class="loader-sparks">
-    <div class="spark"></div>
-    <div class="spark"></div>
-    <div class="spark"></div>
-    <div class="spark"></div>
-  </div>
-  <div class="loader-bar-wrap"><div class="loader-bar-fill"></div></div>
-  <div id="loader-msg">INITIALIZING FFMPEG ENGINE</div>
-</div>
-
-
-<!-- ═══════════════════════════════════════
-     HEADER
-════════════════════════════════════════ -->
-<header>
-  <div class="header-logo">FORGE</div>
-  <div class="header-sub">
-    <div class="title">Media Transformer</div>
-    <div class="subtitle">Powered by FFmpeg.wasm · runs entirely in your browser</div>
-  </div>
-  <div id="engine-badge" class="wasm-badge">
-    <div class="dot"></div>
-    <span id="badge-label">Loading…</span>
-  </div>
-  <div class="vu-meter" id="vu-meter">
-    <div class="vu-bar" style="--lo:4px;--hi:22px;--d:0.70s"></div>
-    <div class="vu-bar" style="--lo:8px;--hi:30px;--d:0.95s"></div>
-    <div class="vu-bar" style="--lo:14px;--hi:34px;--d:0.62s"></div>
-    <div class="vu-bar" style="--lo:6px;--hi:26px;--d:1.10s"></div>
-    <div class="vu-bar" style="--lo:10px;--hi:20px;--d:0.80s"></div>
-    <div class="vu-bar" style="--lo:4px;--hi:28px;--d:0.74s"></div>
-    <div class="vu-bar" style="--lo:12px;--hi:36px;--d:0.88s"></div>
-    <div class="vu-bar" style="--lo:5px;--hi:18px;--d:0.65s"></div>
-    <div class="vu-bar" style="--lo:9px;--hi:32px;--d:1.05s"></div>
-    <div class="vu-bar" style="--lo:4px;--hi:24px;--d:0.78s"></div>
-  </div>
-</header>
-
-
-<!-- ═══════════════════════════════════════
-     MAIN
-════════════════════════════════════════ -->
-<main>
-
-  <!-- Drop Zone -->
-  <div id="drop-zone" onclick="document.getElementById('file-input').click()">
-    <div class="drop-glow"></div>
-    <input type="file" id="file-input" accept="*/*">
-    <div class="drop-icon-wrap">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
-        <polyline points="8 12 12 8 16 12"/>
-        <line x1="12" y1="8" x2="12" y2="20"/>
-      </svg>
+  <!-- LOADER -->
+  <div id="loader">
+    <div class="loader-logo">FORGE</div>
+    <div class="loader-sparks">
+      <div class="spark"></div><div class="spark"></div>
+      <div class="spark"></div><div class="spark"></div>
     </div>
-    <div class="drop-title">DROP YOUR MEDIA HERE</div>
-    <div class="drop-sub">or click to browse · any format FFmpeg supports</div>
-    <div class="drop-formats">
-      <span class="fmt-tag">MP4</span>
-      <span class="fmt-tag">MKV</span>
-      <span class="fmt-tag">MOV</span>
-      <span class="fmt-tag">AVI</span>
-      <span class="fmt-tag">WEBM</span>
-      <span class="fmt-tag">MP3</span>
-      <span class="fmt-tag">FLAC</span>
-      <span class="fmt-tag">WAV</span>
-      <span class="fmt-tag">AAC</span>
-      <span class="fmt-tag">GIF</span>
-      <span class="fmt-tag">+ many more</span>
-    </div>
+    <div class="loader-bar-wrap"><div class="loader-bar-fill"></div></div>
+    <div id="loader-msg">INITIALIZING FFMPEG ENGINE</div>
   </div>
 
-  <!-- File Info Bar -->
-  <div id="file-bar">
-    <div id="file-icon-display">🎬</div>
-    <div class="file-meta-wrap">
-      <div id="file-name-label">—</div>
-      <div id="file-details-label">—</div>
+  <!-- HEADER -->
+  <header>
+    <div class="header-logo">FORGE</div>
+    <div class="header-sub">
+      <div class="title">Media Transformer</div>
+      <div class="subtitle">Powered by FFmpeg.wasm · runs entirely in your browser</div>
     </div>
-    <button class="btn-ghost" onclick="document.getElementById('file-input').click()">CHANGE FILE</button>
-  </div>
-
-  <!-- Presets -->
-  <div class="section-head">
-    <span class="label">Quick Presets</span>
-    <span class="line"></span>
-    <span class="count" id="preset-count">12 operations</span>
-  </div>
-  <div id="presets-grid"></div>
-
-  <!-- Trim Panel -->
-  <div id="trim-panel">
-    <div class="trim-field">
-      <div class="trim-label">Start time</div>
-      <input class="trim-input" type="text" id="trim-start" value="00:00:00" placeholder="HH:MM:SS">
+    <div id="engine-badge" class="wasm-badge">
+      <div class="dot"></div>
+      <span id="badge-label">Loading…</span>
     </div>
-    <div class="trim-field">
-      <div class="trim-label">End time</div>
-      <input class="trim-input" type="text" id="trim-end" value="00:00:30" placeholder="HH:MM:SS">
+    <div class="vu-meter">
+      <div class="vu-bar" style="--lo:4px;--hi:22px;--d:0.70s"></div>
+      <div class="vu-bar" style="--lo:8px;--hi:30px;--d:0.95s"></div>
+      <div class="vu-bar" style="--lo:14px;--hi:34px;--d:0.62s"></div>
+      <div class="vu-bar" style="--lo:6px;--hi:26px;--d:1.10s"></div>
+      <div class="vu-bar" style="--lo:10px;--hi:20px;--d:0.80s"></div>
+      <div class="vu-bar" style="--lo:4px;--hi:28px;--d:0.74s"></div>
+      <div class="vu-bar" style="--lo:12px;--hi:36px;--d:0.88s"></div>
+      <div class="vu-bar" style="--lo:5px;--hi:18px;--d:0.65s"></div>
+      <div class="vu-bar" style="--lo:9px;--hi:32px;--d:1.05s"></div>
+      <div class="vu-bar" style="--lo:4px;--hi:24px;--d:0.78s"></div>
     </div>
-    <div style="color:var(--text-dim);font-size:11px;align-self:flex-end;padding-bottom:4px;line-height:1.6;">
-      Stream-copy (no re-encode).<br>Adjust times, then Forge.
-    </div>
-  </div>
+  </header>
 
-  <!-- Custom Command -->
-  <div class="section-head">
-    <span class="label">Command</span>
-    <span class="line"></span>
-  </div>
+  <!-- MAIN -->
+  <main>
 
-  <div class="cmd-wrap">
-    <div class="cmd-row">
-      <div class="cmd-fixed prefix">
-        <span class="kw">ffmpeg</span>&nbsp;
-        <span class="arg">-i input</span>&nbsp;
+    <!-- Drop Zone -->
+    <div id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <div class="drop-glow"></div>
+      <input type="file" id="file-input" accept="*/*" />
+      <div class="drop-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+          <polyline points="8 12 12 8 16 12"/>
+          <line x1="12" y1="8" x2="12" y2="20"/>
+        </svg>
       </div>
-      <input type="text" id="cmd-args" placeholder="-c:v libx264 -crf 23 -c:a aac">
-      <div class="cmd-fixed suffix">
-        <span class="out" id="cmd-suffix">output.mp4</span>
+      <div class="drop-title">DROP YOUR MEDIA HERE</div>
+      <div class="drop-sub">or click to browse · any format FFmpeg supports</div>
+      <div class="drop-formats">
+        <span class="fmt-tag">MP4</span><span class="fmt-tag">MKV</span>
+        <span class="fmt-tag">MOV</span><span class="fmt-tag">AVI</span>
+        <span class="fmt-tag">WEBM</span><span class="fmt-tag">MP3</span>
+        <span class="fmt-tag">FLAC</span><span class="fmt-tag">WAV</span>
+        <span class="fmt-tag">AAC</span><span class="fmt-tag">GIF</span>
+        <span class="fmt-tag">+ more</span>
       </div>
     </div>
-    <div class="cmd-hint">
-      Select a preset above or type custom arguments here.
-      <strong>-c copy</strong> = no re-encode &nbsp;·&nbsp;
-      <strong>-vn</strong> = no video &nbsp;·&nbsp;
-      <strong>-an</strong> = no audio &nbsp;·&nbsp;
-      <strong>-ss 0 -t 10</strong> = first 10s
+
+    <!-- File Info Bar -->
+    <div id="file-bar">
+      <div id="file-icon-display">🎬</div>
+      <div class="file-meta-wrap">
+        <div id="file-name-label">—</div>
+        <div id="file-details-label">—</div>
+      </div>
+      <button class="btn-ghost" onclick="document.getElementById('file-input').click()">CHANGE FILE</button>
     </div>
-  </div>
 
-  <!-- Output filename -->
-  <div class="output-row">
-    <span class="out-label">Output</span>
-    <input type="text" id="out-name" value="output.mp4" spellcheck="false">
-  </div>
+    <!-- Mode Selection -->
+    <div class="section-head"><span class="label">Mode</span><span class="line"></span></div>
+    <div id="mode-tabs"></div>
 
-  <!-- FORGE BUTTON -->
-  <button id="forge-btn" onclick="runForge()" disabled>
-    ⚡ FORGE IT
-  </button>
-
-  <!-- Progress -->
-  <div id="progress-wrap">
-    <div class="progress-header">
-      <span class="progress-label">Processing</span>
-      <span id="progress-pct">0%</span>
+    <!-- Options panels (one per mode) -->
+    <div id="opts-convert" class="opts-panel">
+      <div class="opts-row">
+        <div class="opt-field">
+          <div class="opt-label">Output Format</div>
+          <select class="opt-select" id="convert-format">
+            <option value="mp4">MP4 (H.264 + AAC)</option>
+            <option value="webm">WebM (VP9 + Opus)</option>
+            <option value="mkv">MKV (H.264 + AAC)</option>
+            <option value="mov">MOV (H.264 + AAC)</option>
+            <option value="avi">AVI (MPEG4 + MP3)</option>
+            <option value="gif">GIF (animated)</option>
+          </select>
+        </div>
+        <div class="opt-field">
+          <div class="opt-label">Quality</div>
+          <div class="pill-group" id="convert-quality">
+            <div class="pill active" data-val="high">High</div>
+            <div class="pill" data-val="medium">Medium</div>
+            <div class="pill" data-val="low">Low / Small</div>
+          </div>
+        </div>
+      </div>
     </div>
-    <div class="progress-track">
-      <div id="progress-fill"></div>
+
+    <div id="opts-resize" class="opts-panel">
+      <div class="opts-row">
+        <div class="opt-field">
+          <div class="opt-label">Resolution</div>
+          <div class="pill-group" id="resize-res">
+            <div class="pill" data-val="3840">4K</div>
+            <div class="pill" data-val="1920">1080p</div>
+            <div class="pill active" data-val="1280">720p</div>
+            <div class="pill" data-val="854">480p</div>
+            <div class="pill" data-val="640">360p</div>
+            <div class="pill" data-val="custom">Custom</div>
+          </div>
+        </div>
+      </div>
+      <div class="opts-row" id="resize-custom-row" style="display:none">
+        <div class="opt-field">
+          <div class="opt-label">Width</div>
+          <input class="opt-input" type="number" id="resize-w" value="1280" min="16" max="7680" style="width:100px"/>
+        </div>
+        <div class="opt-field">
+          <div class="opt-label">Height</div>
+          <input class="opt-input" type="number" id="resize-h" value="-2" style="width:100px"/>
+        </div>
+        <div class="opt-note">Use <strong style="color:var(--text-mid)">-2</strong> for auto (keeps aspect ratio, ensures even number)</div>
+      </div>
     </div>
-  </div>
 
-  <!-- Terminal -->
-  <div id="terminal">
-    <div class="term-titlebar">
-      <div class="tcircle red"></div>
-      <div class="tcircle yellow"></div>
-      <div class="tcircle green"></div>
-      <span class="term-label">ffmpeg output</span>
-      <button class="term-clear" onclick="document.getElementById('term-out').innerHTML=''">clear</button>
+    <div id="opts-trim" class="opts-panel">
+      <div class="opts-row">
+        <div class="opt-field">
+          <div class="opt-label">Start Time</div>
+          <input class="opt-input" type="text" id="trim-start" value="00:00:00" placeholder="HH:MM:SS"/>
+        </div>
+        <div class="opt-field">
+          <div class="opt-label">End Time</div>
+          <input class="opt-input" type="text" id="trim-end" value="00:00:30" placeholder="HH:MM:SS"/>
+        </div>
+        <div class="opt-note">Stream-copy (no re-encode) for instant trimming.</div>
+      </div>
     </div>
-    <div id="term-out"></div>
-  </div>
 
-  <!-- Result / Download -->
-  <div id="result-section">
-    <div class="result-check">✅</div>
-    <div class="result-info">
-      <div id="result-filename">output.mp4</div>
-      <div id="result-size">Ready</div>
+    <div id="opts-audio" class="opts-panel">
+      <div class="opts-row">
+        <div class="opt-field">
+          <div class="opt-label">Audio Format</div>
+          <select class="opt-select" id="audio-format">
+            <option value="mp3">MP3</option>
+            <option value="aac">AAC</option>
+            <option value="flac">FLAC (lossless)</option>
+            <option value="wav">WAV (uncompressed)</option>
+            <option value="ogg">OGG Vorbis</option>
+          </select>
+        </div>
+        <div class="opt-field">
+          <div class="opt-label">Bitrate</div>
+          <div class="pill-group" id="audio-bitrate">
+            <div class="pill" data-val="128k">128k</div>
+            <div class="pill active" data-val="192k">192k</div>
+            <div class="pill" data-val="256k">256k</div>
+            <div class="pill" data-val="320k">320k</div>
+          </div>
+        </div>
+      </div>
     </div>
-    <button id="dl-btn" onclick="downloadResult()">⬇ DOWNLOAD</button>
-  </div>
 
-</main>
+    <div id="opts-compress" class="opts-panel">
+      <div class="opts-row">
+        <div class="opt-field">
+          <div class="opt-label">Compression Level</div>
+          <div class="pill-group" id="compress-level">
+            <div class="pill" data-val="light">Light (CRF 23)</div>
+            <div class="pill active" data-val="medium">Medium (CRF 28)</div>
+            <div class="pill" data-val="heavy">Heavy (CRF 34)</div>
+            <div class="pill" data-val="extreme">Extreme (CRF 40)</div>
+          </div>
+        </div>
+      </div>
+      <div class="opts-row">
+        <div class="opt-field">
+          <div class="opt-label">Encoding Speed</div>
+          <select class="opt-select" id="compress-speed">
+            <option value="ultrafast">Ultrafast</option>
+            <option value="fast" selected>Fast</option>
+            <option value="medium">Medium</option>
+            <option value="slow">Slow (smaller)</option>
+          </select>
+        </div>
+        <div class="opt-note">Slower = smaller file, but longer processing time.</div>
+      </div>
+    </div>
 
+    <div id="opts-strip" class="opts-panel">
+      <div class="opts-row">
+        <div class="opt-note">Removes the audio track, keeping video as-is (stream copy, no re-encode). Output will be silent.</div>
+      </div>
+    </div>
 
-<!-- ═══════════════════════════════════════
-     FOOTER
-════════════════════════════════════════ -->
-<footer>
-  FORGE processes everything locally — your files never leave your device.
-  <br>
-  Built on <a href="https://github.com/ffmpegwasm/ffmpeg.wasm" target="_blank">FFmpeg.wasm</a>
-  <span class="footer-divider"></span>
-  <a href="https://ffmpeg.org/ffmpeg.html" target="_blank">FFmpeg docs</a>
-  <span class="footer-divider"></span>
-  <a href="https://github.com" target="_blank">GitHub Pages</a>
-</footer>
+    <div id="opts-custom" class="opts-panel">
+      <div class="opts-row">
+        <div class="opt-note">Type any FFmpeg arguments in the command box below. Full control — you know what you're doing.</div>
+      </div>
+    </div>
 
-<div id="toast"></div>
+    <!-- Command -->
+    <div class="section-head"><span class="label">Command</span><span class="line"></span></div>
+    <div class="cmd-wrap">
+      <div class="cmd-row">
+        <div class="cmd-fixed prefix"><span class="kw">ffmpeg</span>&nbsp;<span class="arg">-i input</span>&nbsp;</div>
+        <input type="text" id="cmd-args" placeholder="-c:v libx264 -crf 23 -c:a aac"/>
+        <div class="cmd-fixed suffix"><span class="out" id="cmd-suffix">output.mp4</span></div>
+      </div>
+      <div class="cmd-hint">
+        Auto-generated from mode settings, or edit freely.
+        <strong>-c copy</strong> = no re-encode &nbsp;·&nbsp;
+        <strong>-vn</strong> = no video &nbsp;·&nbsp;
+        <strong>-an</strong> = no audio
+      </div>
+    </div>
 
+    <div class="output-row">
+      <span class="out-label">Output</span>
+      <input type="text" id="out-name" value="output.mp4" spellcheck="false"/>
+    </div>
 
-<!-- ═══════════════════════════════════════
-     SCRIPTS
-════════════════════════════════════════ -->
-<script src="https://unpkg.com/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js"></script>
-<script>
-/* ================================================================
-   FORGE — App Logic
-================================================================ */
+    <button id="forge-btn" onclick="runForge()" disabled>⚡ FORGE IT</button>
 
-const { createFFmpeg, fetchFile } = FFmpeg;
+    <!-- Progress -->
+    <div id="progress-wrap">
+      <div class="progress-header">
+        <span class="progress-label">Processing</span>
+        <span id="progress-pct">0%</span>
+      </div>
+      <div class="progress-track"><div id="progress-fill"></div></div>
+    </div>
 
-let ffmpeg      = null;
-let inputFile   = null;
-let outputBytes = null;
-let outFilename = 'output.mp4';
-let activePreset = null;
-let isRunning   = false;
+    <!-- Terminal -->
+    <div id="terminal">
+      <div class="term-titlebar">
+        <div class="tcircle red"></div>
+        <div class="tcircle yellow"></div>
+        <div class="tcircle green"></div>
+        <span class="term-label">ffmpeg output</span>
+        <button class="term-clear" onclick="document.getElementById('term-out').innerHTML=''">clear</button>
+      </div>
+      <div id="term-out"></div>
+    </div>
 
-/* ----------------------------------------------------------------
-   PRESETS
----------------------------------------------------------------- */
-const PRESETS = [
-  { id:'mp4',     icon:'🎬', name:'MP4 H.264',     desc:'Universal compatibility',     ext:'mp4',
-    args:'-c:v libx264 -crf 23 -preset fast -c:a aac -b:a 128k' },
-  { id:'webm',    icon:'🌐', name:'WebM VP9',       desc:'Optimized for web playback',  ext:'webm',
-    args:'-c:v libvpx-vp9 -crf 30 -b:v 0 -c:a libopus' },
-  { id:'hevc',    icon:'💎', name:'MP4 H.265',      desc:'Half the size, same quality', ext:'mp4',
-    args:'-c:v libx265 -crf 28 -preset fast -c:a aac -b:a 128k' },
-  { id:'compress',icon:'📦', name:'Compress',       desc:'Reduce file size',            ext:'mp4',
-    args:'-c:v libx264 -crf 28 -preset slow -c:a aac -b:a 96k' },
-  { id:'mp3',     icon:'🎵', name:'Extract MP3',    desc:'192 kbps audio',              ext:'mp3',
-    args:'-vn -c:a libmp3lame -b:a 192k' },
-  { id:'aac',     icon:'🎧', name:'Extract AAC',    desc:'256 kbps audio',              ext:'aac',
-    args:'-vn -c:a aac -b:a 256k' },
-  { id:'flac',    icon:'🎼', name:'Extract FLAC',   desc:'Lossless audio',              ext:'flac',
-    args:'-vn -c:a flac' },
-  { id:'gif',     icon:'✨', name:'To GIF',         desc:'First 10 s, 15 fps',          ext:'gif',
-    args:'-t 10 -vf "fps=15,scale=480:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse" -loop 0' },
-  { id:'mute',    icon:'🔇', name:'Remove Audio',   desc:'Video only',                  ext:'mp4',
-    args:'-c:v copy -an' },
-  { id:'720p',    icon:'📐', name:'Resize 720p',    desc:'Scale to 1280×720',           ext:'mp4',
-    args:'-vf "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2" -c:v libx264 -crf 23 -c:a copy' },
-  { id:'repack',  icon:'📋', name:'Repack / Copy',  desc:'Remux, no re-encode',         ext:'mp4',
-    args:'-c copy' },
-  { id:'trim',    icon:'✂️', name:'Trim',           desc:'Cut by time range',           ext:null, hasTrim:true },
-];
+    <!-- Result -->
+    <div id="result-section">
+      <div class="result-check">✅</div>
+      <div class="result-info">
+        <div id="result-filename">output.mp4</div>
+        <div id="result-size">Ready</div>
+      </div>
+      <button id="dl-btn" onclick="downloadResult()">⬇ DOWNLOAD</button>
+    </div>
 
-/* ----------------------------------------------------------------
-   RENDER PRESETS
----------------------------------------------------------------- */
-function renderPresets() {
-  const grid = document.getElementById('presets-grid');
-  PRESETS.forEach(p => {
-    const el = document.createElement('div');
-    el.className = 'preset';
-    el.dataset.id = p.id;
-    el.innerHTML = `
-      <div class="preset-badge"></div>
-      <span class="preset-icon">${p.icon}</span>
-      <div class="preset-name">${p.name}</div>
-      <div class="preset-desc">${p.desc}</div>
-    `;
-    el.addEventListener('click', () => selectPreset(p));
-    grid.appendChild(el);
-  });
-  document.getElementById('preset-count').textContent = PRESETS.length + ' operations';
-}
+  </main>
 
-function selectPreset(p) {
-  document.querySelectorAll('.preset').forEach(el => el.classList.remove('active'));
-  document.querySelector(`.preset[data-id="${p.id}"]`).classList.add('active');
-  activePreset = p;
+  <footer>
+    FORGE processes everything locally — your files never leave your device.<br/>
+    Built on <a href="https://github.com/ffmpegwasm/ffmpeg.wasm" target="_blank">FFmpeg.wasm</a>
+    <span class="footer-divider"></span>
+    <a href="https://ffmpeg.org/ffmpeg.html" target="_blank">FFmpeg docs</a>
+  </footer>
 
-  // Trim panel
-  const trimPanel = document.getElementById('trim-panel');
-  if (p.hasTrim) {
-    trimPanel.classList.add('show');
-    buildTrimArgs();
-  } else {
-    trimPanel.classList.remove('show');
-  }
+  <div id="toast"></div>
 
-  // Args
-  if (p.args) {
-    document.getElementById('cmd-args').value = p.args;
-  }
+  <script src="https://unpkg.com/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js"></script>
+  <script>
+    const { createFFmpeg, fetchFile } = FFmpeg;
 
-  // Output filename
-  const base = inputFile ? stripExt(inputFile.name) : 'output';
-  const ext  = p.ext || (inputFile ? getExt(inputFile.name) : 'mp4');
-  const suffix = p.hasTrim ? '_trimmed' : '';
-  const newOut = `${base}${suffix}.${ext}`;
-  document.getElementById('out-name').value  = newOut;
-  document.getElementById('cmd-suffix').textContent = newOut;
-}
+    let ffmpeg      = null;
+    let inputFile   = null;
+    let outputBytes = null;
+    let outFilename = "output.mp4";
+    let activeMode  = null;
+    let isRunning   = false;
 
-function buildTrimArgs() {
-  const s = document.getElementById('trim-start').value || '00:00:00';
-  const e = document.getElementById('trim-end').value   || '00:00:30';
-  document.getElementById('cmd-args').value = `-ss ${s} -to ${e} -c copy`;
-}
+    /* ────────────────────────────────────
+       MODES
+    ──────────────────────────────────── */
+    const MODES = [
+      { id:"convert",  icon:"🔄", name:"Convert",       desc:"Change format & codec" },
+      { id:"resize",   icon:"📐", name:"Resize",        desc:"Scale resolution"      },
+      { id:"trim",     icon:"✂️", name:"Trim",          desc:"Cut by time range"     },
+      { id:"audio",    icon:"🎵", name:"Extract Audio", desc:"Pull audio track"      },
+      { id:"compress", icon:"📦", name:"Compress",      desc:"Reduce file size"      },
+      { id:"strip",    icon:"🔇", name:"Remove Audio",  desc:"Silent video"          },
+      { id:"custom",   icon:"⌨️", name:"Custom",        desc:"Manual FFmpeg args"    },
+    ];
 
-/* ----------------------------------------------------------------
-   FILE HANDLING
----------------------------------------------------------------- */
-function handleFile(file) {
-  if (!file) return;
-  inputFile = file;
+    function renderModes() {
+      const container = document.getElementById("mode-tabs");
+      MODES.forEach((m) => {
+        const el = document.createElement("div");
+        el.className  = "mode-tab";
+        el.dataset.id = m.id;
+        el.innerHTML  = `
+          <div class="mode-dot"></div>
+          <span class="mode-icon">${m.icon}</span>
+          <div class="mode-label-wrap">
+            <div class="mode-name">${m.name}</div>
+            <div class="mode-desc">${m.desc}</div>
+          </div>`;
+        el.addEventListener("click", () => selectMode(m.id));
+        container.appendChild(el);
+      });
+    }
 
-  const icon = file.type.startsWith('video') ? '🎬'
-             : file.type.startsWith('audio') ? '🎵'
-             : file.type.startsWith('image') ? '🖼️' : '📁';
+    function selectMode(id) {
+      activeMode = id;
+      document.querySelectorAll(".mode-tab").forEach((t) => t.classList.remove("active"));
+      document.querySelector(`.mode-tab[data-id="${id}"]`).classList.add("active");
+      document.querySelectorAll(".opts-panel").forEach((p) => p.classList.remove("show"));
+      const panel = document.getElementById(`opts-${id}`);
+      if (panel) panel.classList.add("show");
+      buildCommand();
+    }
 
-  document.getElementById('file-icon-display').textContent  = icon;
-  document.getElementById('file-name-label').textContent    = file.name;
-  document.getElementById('file-details-label').textContent =
-    `${fmtBytes(file.size)} · ${file.type || 'unknown type'}`;
-  document.getElementById('file-bar').classList.add('show');
+    /* ────────────────────────────────────
+       BUILD COMMAND
+    ──────────────────────────────────── */
+    function getActivePill(groupId) {
+      const el = document.querySelector(`#${groupId} .pill.active`);
+      return el ? el.dataset.val : null;
+    }
 
-  // Refresh output name
-  if (activePreset) selectPreset(activePreset);
-  else {
-    const def = `${stripExt(file.name)}_output.${getExt(file.name)}`;
-    document.getElementById('out-name').value = def;
-    document.getElementById('cmd-suffix').textContent = def;
-  }
+    function buildCommand() {
+      if (!activeMode) return;
+      let args = "", ext = "mp4";
 
-  document.getElementById('forge-btn').disabled = !ffmpeg || isRunning;
-  document.getElementById('result-section').classList.remove('show');
-  outputBytes = null;
-}
+      switch (activeMode) {
+        case "convert": {
+          ext = document.getElementById("convert-format").value;
+          const qMap = { high: 20, medium: 26, low: 32 };
+          const crf  = qMap[getActivePill("convert-quality") || "high"];
+          switch (ext) {
+            case "mp4": args = `-c:v libx264 -crf ${crf} -preset fast -c:a aac -b:a 128k`; break;
+            case "webm": args = `-c:v libvpx-vp9 -crf ${crf+10} -b:v 0 -c:a libopus`; break;
+            case "mkv":
+            case "mov":  args = `-c:v libx264 -crf ${crf} -preset fast -c:a aac -b:a 128k`; break;
+            case "avi":  args = `-c:v mpeg4 -q:v ${Math.round(crf/4)} -c:a libmp3lame -b:a 192k`; break;
+            case "gif":  args = `-t 10 -vf "fps=15,scale=480:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse" -loop 0`; break;
+          }
+          break;
+        }
+        case "resize": {
+          ext = "mp4";
+          const res = getActivePill("resize-res") || "1280";
+          const w   = res === "custom" ? (document.getElementById("resize-w").value || "1280") : res;
+          const h   = res === "custom" ? (document.getElementById("resize-h").value || "-2")   : "-2";
+          args = `-vf "scale=${w}:${h}" -c:v libx264 -crf 23 -preset fast -c:a copy`;
+          break;
+        }
+        case "trim": {
+          const s = document.getElementById("trim-start").value || "00:00:00";
+          const e = document.getElementById("trim-end").value   || "00:00:30";
+          ext  = inputFile ? getExt(inputFile.name) : "mp4";
+          args = `-ss ${s} -to ${e} -c copy`;
+          break;
+        }
+        case "audio": {
+          ext = document.getElementById("audio-format").value;
+          const br = getActivePill("audio-bitrate") || "192k";
+          switch (ext) {
+            case "mp3":  args = `-vn -c:a libmp3lame -b:a ${br}`; break;
+            case "aac":  args = `-vn -c:a aac -b:a ${br}`;        break;
+            case "flac": args = `-vn -c:a flac`;                   break;
+            case "wav":  args = `-vn -c:a pcm_s16le`;              break;
+            case "ogg":  args = `-vn -c:a libvorbis -b:a ${br}`;  break;
+          }
+          break;
+        }
+        case "compress": {
+          ext = "mp4";
+          const crfMap = { light:23, medium:28, heavy:34, extreme:40 };
+          const crf   = crfMap[getActivePill("compress-level") || "medium"];
+          const speed = document.getElementById("compress-speed").value || "fast";
+          args = `-c:v libx264 -crf ${crf} -preset ${speed} -c:a aac -b:a 96k`;
+          break;
+        }
+        case "strip": {
+          ext  = inputFile ? getExt(inputFile.name) : "mp4";
+          args = `-c:v copy -an`;
+          break;
+        }
+        case "custom":
+          updateOutputName();
+          return;
+      }
 
-/* ----------------------------------------------------------------
-   FORGE (run ffmpeg)
----------------------------------------------------------------- */
-async function runForge() {
-  if (!ffmpeg || !inputFile || isRunning) return;
+      document.getElementById("cmd-args").value = args;
+      updateOutputName(ext);
+    }
 
-  const argsStr = document.getElementById('cmd-args').value.trim();
-  const outName = document.getElementById('out-name').value.trim() || 'output.mp4';
-  outFilename = outName;
+    function updateOutputName(ext) {
+      const base   = inputFile ? stripExt(inputFile.name) : "output";
+      const suffix = { trim:"_trimmed", compress:"_compressed", resize:"_resized",
+                       strip:"_nosound", audio:"", convert:"_converted", custom:"_output" }[activeMode] || "_output";
+      if (!ext) ext = inputFile ? getExt(inputFile.name) : "mp4";
+      const name = `${base}${suffix}.${ext}`;
+      document.getElementById("out-name").value         = name;
+      document.getElementById("cmd-suffix").textContent = name;
+    }
 
-  if (!argsStr) { toast('Please select a preset or enter arguments.', 'error'); return; }
+    /* ────────────────────────────────────
+       PILL GROUPS
+    ──────────────────────────────────── */
+    function initPillGroups() {
+      document.querySelectorAll(".pill-group").forEach((group) => {
+        group.querySelectorAll(".pill").forEach((pill) => {
+          pill.addEventListener("click", () => {
+            group.querySelectorAll(".pill").forEach((p) => p.classList.remove("active"));
+            pill.classList.add("active");
+            if (group.id === "resize-res") {
+              document.getElementById("resize-custom-row").style.display =
+                pill.dataset.val === "custom" ? "flex" : "none";
+            }
+            buildCommand();
+          });
+        });
+      });
+    }
 
-  let parsedArgs;
-  try { parsedArgs = shellParse(argsStr); }
-  catch { toast('Could not parse arguments.', 'error'); return; }
+    /* ────────────────────────────────────
+       FILE HANDLING
+    ──────────────────────────────────── */
+    function handleFile(file) {
+      if (!file) return;
+      inputFile = file;
+      const icon = file.type.startsWith("video") ? "🎬"
+                 : file.type.startsWith("audio") ? "🎵"
+                 : file.type.startsWith("image") ? "🖼️" : "📁";
+      document.getElementById("file-icon-display").textContent  = icon;
+      document.getElementById("file-name-label").textContent    = file.name;
+      document.getElementById("file-details-label").textContent = `${fmtBytes(file.size)} · ${file.type || "unknown type"}`;
+      document.getElementById("file-bar").classList.add("show");
+      if (activeMode) {
+        buildCommand();
+      } else {
+        const def = `${stripExt(file.name)}_output.${getExt(file.name)}`;
+        document.getElementById("out-name").value         = def;
+        document.getElementById("cmd-suffix").textContent = def;
+      }
+      document.getElementById("forge-btn").disabled = !ffmpeg || isRunning;
+      document.getElementById("result-section").classList.remove("show");
+      outputBytes = null;
+    }
 
-  // --- UI: running state ---
-  isRunning = true;
-  const btn = document.getElementById('forge-btn');
-  btn.disabled = true;
-  btn.classList.add('running');
-  btn.innerHTML = '<span class="btn-spinner"></span> FORGING…';
+    /* ────────────────────────────────────
+       FORGE
+    ──────────────────────────────────── */
+    async function runForge() {
+      if (!ffmpeg || !inputFile || isRunning) return;
 
-  document.getElementById('progress-wrap').classList.add('show');
-  document.getElementById('terminal').classList.add('show');
-  document.getElementById('term-out').innerHTML = '';
-  document.getElementById('progress-fill').style.width = '0%';
-  document.getElementById('progress-pct').textContent = '0%';
-  document.getElementById('result-section').classList.remove('show');
+      const argsStr = document.getElementById("cmd-args").value.trim();
+      const outName = document.getElementById("out-name").value.trim() || "output.mp4";
+      outFilename = outName;
 
-  // safe input filename (no weird chars)
-  const safeName = 'input_' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const inName = safeName;
+      if (!argsStr) { toast("Please select a mode or enter arguments.", "error"); return; }
 
-  try {
-    tlog(`→ Loading ${inputFile.name} (${fmtBytes(inputFile.size)})…`, 'meta');
-    const data = await fetchFile(inputFile);
-    ffmpeg.FS('writeFile', inName, data);
+      let parsedArgs;
+      try { parsedArgs = shellParse(argsStr); }
+      catch { toast("Could not parse arguments.", "error"); return; }
 
-    const fullCmd = `ffmpeg -i ${inName} ${argsStr} ${outName}`;
-    tlog(`→ ${fullCmd}`, 'cmd');
-    tlog('', 'info');
+      isRunning = true;
+      const btn = document.getElementById("forge-btn");
+      btn.disabled  = true;
+      btn.classList.add("running");
+      btn.innerHTML = '<span class="btn-spinner"></span> FORGING…';
 
-    await ffmpeg.run('-i', inName, ...parsedArgs, outName);
+      document.getElementById("progress-wrap").classList.add("show");
+      document.getElementById("terminal").classList.add("show");
+      document.getElementById("term-out").innerHTML        = "";
+      document.getElementById("progress-fill").style.width = "0%";
+      document.getElementById("progress-pct").textContent  = "0%";
+      document.getElementById("result-section").classList.remove("show");
 
-    // Read output
-    outputBytes = ffmpeg.FS('readFile', outName);
-    const sz = fmtBytes(outputBytes.byteLength);
+      // Safe filename — no special chars
+      const inName = "input_" + inputFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
 
-    document.getElementById('result-filename').textContent = outName;
-    document.getElementById('result-size').textContent = `Output ready · ${sz}`;
-    document.getElementById('result-section').classList.add('show');
-    document.getElementById('result-section').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      try {
+        tlog(`→ Loading ${inputFile.name} (${fmtBytes(inputFile.size)})…`, "meta");
+        const data = await fetchFile(inputFile);
+        ffmpeg.FS("writeFile", inName, data);
 
-    document.getElementById('progress-fill').style.width = '100%';
-    document.getElementById('progress-pct').textContent = '100%';
+        tlog(`→ ffmpeg -i ${inName} ${argsStr} ${outName}`, "cmd");
+        tlog("", "info");
 
-    tlog('', 'info');
-    tlog(`✓ Done! ${outName} — ${sz}`, 'progress');
-    toast('Forged successfully!', 'success');
+        await ffmpeg.run("-i", inName, ...parsedArgs, outName);
 
-    // Cleanup FS
-    try { ffmpeg.FS('unlink', inName); } catch {}
+        // Read output into memory BEFORE unlinking
+        try {
+          outputBytes = ffmpeg.FS("readFile", outName);
+        } catch (readErr) {
+          throw new Error("Output file not created — FFmpeg may have encountered an error. Check the terminal.");
+        }
 
-  } catch (err) {
-    tlog(`✗ ${err.message || err}`, 'err');
-    toast('Processing failed — check the terminal.', 'error');
-  }
+        if (outputBytes.byteLength === 0)
+          throw new Error("Output file is empty. Check your settings.");
 
-  // --- UI: idle state ---
-  isRunning = false;
-  btn.classList.remove('running');
-  btn.disabled = false;
-  btn.innerHTML = '⚡ FORGE IT';
-}
+        const sz = fmtBytes(outputBytes.byteLength);
+        document.getElementById("result-filename").textContent = outName;
+        document.getElementById("result-size").textContent     = `Output ready · ${sz}`;
+        document.getElementById("result-section").classList.add("show");
+        document.getElementById("result-section").scrollIntoView({ behavior:"smooth", block:"nearest" });
+        document.getElementById("progress-fill").style.width   = "100%";
+        document.getElementById("progress-pct").textContent    = "100%";
+        tlog("", "info");
+        tlog(`✓ Done! ${outName} — ${sz}`, "progress");
+        toast("Forged successfully!", "success");
 
-/* ----------------------------------------------------------------
-   DOWNLOAD
----------------------------------------------------------------- */
-function downloadResult() {
-  if (!outputBytes) return;
-  const blob = new Blob([outputBytes.buffer]);
-  const url  = URL.createObjectURL(blob);
-  const a    = document.createElement('a');
-  a.href = url; a.download = outFilename; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 15000);
-  toast('Download started!', 'success');
-}
+        // Cleanup FS
+        try { ffmpeg.FS("unlink", inName);  } catch {}
+        try { ffmpeg.FS("unlink", outName); } catch {}
 
-/* ----------------------------------------------------------------
-   INIT FFMPEG
----------------------------------------------------------------- */
-async function initFFmpeg() {
-  const loaderMsg = document.getElementById('loader-msg');
-  const badge     = document.getElementById('engine-badge');
-  const badgeLbl  = document.getElementById('badge-label');
+      } catch (err) {
+        tlog(`✗ ${err.message || err}`, "err");
+        toast("Processing failed — check the terminal.", "error");
+      }
 
-  try {
-    loaderMsg.textContent = 'DOWNLOADING FFMPEG CORE (~25 MB)…';
+      isRunning = false;
+      btn.classList.remove("running");
+      btn.disabled  = false;
+      btn.innerHTML = "⚡ FORGE IT";
+    }
 
-    ffmpeg = createFFmpeg({
-      log: false,
-      logger: ({ message }) => tlog(message, classifyLog(message)),
-      progress: ({ ratio }) => {
-        const pct = Math.min(Math.round(ratio * 100), 100);
-        document.getElementById('progress-fill').style.width = pct + '%';
-        document.getElementById('progress-pct').textContent  = pct + '%';
-      },
-      corePath: 'https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js',
+    /* ────────────────────────────────────
+       DOWNLOAD
+    ──────────────────────────────────── */
+    function downloadResult() {
+      if (!outputBytes) return;
+      const blob = new Blob([outputBytes.buffer]);
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement("a");
+      a.href = url; a.download = outFilename; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 15000);
+      toast("Download started!", "success");
+    }
+
+    /* ────────────────────────────────────
+       INIT FFMPEG
+    ──────────────────────────────────── */
+    async function initFFmpeg() {
+      const loaderMsg = document.getElementById("loader-msg");
+      const badge     = document.getElementById("engine-badge");
+      const badgeLbl  = document.getElementById("badge-label");
+
+      const dismissLoader = () => {
+        document.getElementById("loader").classList.add("fade-out");
+        setTimeout(() => { document.getElementById("loader").style.display = "none"; }, 700);
+      };
+
+      try {
+        loaderMsg.textContent = "DOWNLOADING FFMPEG CORE (~25 MB)…";
+        ffmpeg = createFFmpeg({
+          log: false,
+          logger: ({ message }) => tlog(message, classifyLog(message)),
+          progress: ({ ratio }) => {
+            const pct = Math.min(Math.round(ratio * 100), 100);
+            document.getElementById("progress-fill").style.width = pct + "%";
+            document.getElementById("progress-pct").textContent  = pct + "%";
+          },
+          corePath: "https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js",
+        });
+        await ffmpeg.load();
+        dismissLoader();
+        badge.classList.add("ready");
+        badgeLbl.textContent = "Engine ready";
+        if (inputFile) document.getElementById("forge-btn").disabled = false;
+        toast("FFmpeg engine loaded!", "success");
+
+      } catch (err) {
+        loaderMsg.textContent = "ERROR: " + (err.message || err);
+        badgeLbl.textContent  = "Load failed";
+        console.error(err);
+        // Dismiss loader after 3 s so the UI stays usable
+        setTimeout(dismissLoader, 3000);
+      }
+    }
+
+    /* ────────────────────────────────────
+       UTILITIES
+    ──────────────────────────────────── */
+    function classifyLog(msg) {
+      if (!msg) return "info";
+      if (/error|invalid|failed|no such|cannot/i.test(msg)) return "err";
+      if (/warning|warn/i.test(msg))                        return "warn";
+      if (/frame=|fps=|size=|time=|bitrate=|speed=/.test(msg)) return "progress";
+      if (/^(ffmpeg|Input|Output|Stream|Duration|encoder)/i.test(msg)) return "meta";
+      return "info";
+    }
+
+    function tlog(msg, cls = "info") {
+      const out = document.getElementById("term-out");
+      if (!out) return;
+      const span = document.createElement("span");
+      span.className   = `tl ${cls}`;
+      span.textContent = msg;
+      out.appendChild(span);
+      out.scrollTop = out.scrollHeight;
+    }
+
+    function shellParse(str) {
+      const args = []; let cur = ""; let inQ = false; let qc = "";
+      for (const ch of str) {
+        if (inQ) {
+          if (ch === qc) inQ = false; else cur += ch;
+        } else if (ch === '"' || ch === "'") {
+          inQ = true; qc = ch;
+        } else if (ch === " " || ch === "\t") {
+          if (cur) { args.push(cur); cur = ""; }
+        } else { cur += ch; }
+      }
+      if (cur) args.push(cur);
+      return args;
+    }
+
+    function stripExt(n) { return n.replace(/\.[^/.]+$/, ""); }
+    function getExt(n)   { const p = n.split("."); return p.length > 1 ? p[p.length-1].toLowerCase() : "mp4"; }
+    function fmtBytes(b) {
+      if (b < 1024)        return b + " B";
+      if (b < 1024*1024)   return (b/1024).toFixed(1) + " KB";
+      if (b < 1024**3)     return (b/(1024*1024)).toFixed(2) + " MB";
+      return (b/1024**3).toFixed(2) + " GB";
+    }
+
+    let _toastTimer;
+    function toast(msg, type = "info") {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className   = `visible ${type}`;
+      clearTimeout(_toastTimer);
+      _toastTimer = setTimeout(() => { el.className = ""; }, 3500);
+    }
+
+    /* ────────────────────────────────────
+       EVENTS
+    ──────────────────────────────────── */
+    document.getElementById("file-input").addEventListener("change", (e) => {
+      if (e.target.files[0]) handleFile(e.target.files[0]);
     });
 
-    await ffmpeg.load();
+    const dz = document.getElementById("drop-zone");
+    dz.addEventListener("dragover",  (e) => { e.preventDefault(); dz.classList.add("drag-over"); });
+    dz.addEventListener("dragleave", ()  => dz.classList.remove("drag-over"));
+    dz.addEventListener("drop", (e) => {
+      e.preventDefault(); dz.classList.remove("drag-over");
+      if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    });
 
-    // Dismiss loader
-    document.getElementById('loader').classList.add('fade-out');
-    setTimeout(() => { document.getElementById('loader').style.display = 'none'; }, 700);
+    document.getElementById("out-name").addEventListener("input", (e) => {
+      document.getElementById("cmd-suffix").textContent = e.target.value || "output.mp4";
+    });
 
-    // Badge: ready
-    badge.classList.add('ready');
-    badgeLbl.textContent = 'Engine ready';
+    document.getElementById("trim-start").addEventListener("input",    buildCommand);
+    document.getElementById("trim-end").addEventListener("input",      buildCommand);
+    document.getElementById("resize-w").addEventListener("input",      buildCommand);
+    document.getElementById("resize-h").addEventListener("input",      buildCommand);
+    document.getElementById("convert-format").addEventListener("change", buildCommand);
+    document.getElementById("audio-format").addEventListener("change",   buildCommand);
+    document.getElementById("compress-speed").addEventListener("change", buildCommand);
 
-    if (inputFile) document.getElementById('forge-btn').disabled = false;
-    toast('FFmpeg engine loaded!', 'success');
+    document.addEventListener("paste", (e) => {
+      const files = e.clipboardData && e.clipboardData.files;
+      if (files && files[0]) { e.preventDefault(); handleFile(files[0]); }
+    });
 
-  } catch (err) {
-    loaderMsg.textContent = 'ERROR: ' + (err.message || err);
-    badgeLbl.textContent = 'Load failed';
-    console.error(err);
-  }
-}
-
-/* ----------------------------------------------------------------
-   UTILITIES
----------------------------------------------------------------- */
-function classifyLog(msg) {
-  if (!msg) return 'info';
-  if (/error|invalid|failed|no such|cannot/i.test(msg)) return 'err';
-  if (/warning|warn/i.test(msg)) return 'warn';
-  if (/frame=|fps=|size=|time=|bitrate=|speed=/.test(msg)) return 'progress';
-  if (/^(ffmpeg|Input|Output|Stream|Duration|encoder)/i.test(msg)) return 'meta';
-  return 'info';
-}
-
-function tlog(msg, cls = 'info') {
-  const out = document.getElementById('term-out');
-  const span = document.createElement('span');
-  span.className = `tl ${cls}`;
-  span.textContent = msg;
-  out.appendChild(span);
-  out.appendChild(document.createElement('br'));
-  out.scrollTop = out.scrollHeight;
-}
-
-function shellParse(str) {
-  const args = []; let cur = ''; let inQ = false; let qc = '';
-  for (let i = 0; i < str.length; i++) {
-    const ch = str[i];
-    if (inQ) {
-      if (ch === qc) inQ = false;
-      else cur += ch;
-    } else if (ch === '"' || ch === "'") {
-      inQ = true; qc = ch;
-    } else if (ch === ' ' || ch === '\t') {
-      if (cur) { args.push(cur); cur = ''; }
-    } else { cur += ch; }
-  }
-  if (cur) args.push(cur);
-  return args;
-}
-
-function stripExt(name) { return name.replace(/\.[^/.]+$/, ''); }
-function getExt(name)   { const p = name.split('.'); return p.length > 1 ? p[p.length-1].toLowerCase() : 'mp4'; }
-
-function fmtBytes(b) {
-  if (b < 1024)             return b + ' B';
-  if (b < 1024 * 1024)      return (b / 1024).toFixed(1) + ' KB';
-  if (b < 1024**3)          return (b / (1024*1024)).toFixed(2) + ' MB';
-  return (b / (1024**3)).toFixed(2) + ' GB';
-}
-
-let _toastTimer;
-function toast(msg, type = 'info') {
-  const el = document.getElementById('toast');
-  el.textContent = msg;
-  el.className = `visible ${type}`;
-  clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(() => { el.className = ''; }, 3500);
-}
-
-/* ----------------------------------------------------------------
-   EVENTS
----------------------------------------------------------------- */
-
-// File input
-document.getElementById('file-input').addEventListener('change', e => {
-  if (e.target.files[0]) handleFile(e.target.files[0]);
-});
-
-// Drag & Drop
-const dz = document.getElementById('drop-zone');
-dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
-dz.addEventListener('dragleave', ()=> dz.classList.remove('drag-over'));
-dz.addEventListener('drop', e => {
-  e.preventDefault(); dz.classList.remove('drag-over');
-  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
-});
-
-// Out name → update suffix label
-document.getElementById('out-name').addEventListener('input', e => {
-  document.getElementById('cmd-suffix').textContent = e.target.value || 'output.mp4';
-});
-
-// Trim time → update args
-document.getElementById('trim-start').addEventListener('input', buildTrimArgs);
-document.getElementById('trim-end').addEventListener('input', buildTrimArgs);
-
-// Paste anywhere
-document.addEventListener('paste', e => {
-  const files = e.clipboardData && e.clipboardData.files;
-  if (files && files[0]) { e.preventDefault(); handleFile(files[0]); }
-});
-
-/* ----------------------------------------------------------------
-   BOOT
----------------------------------------------------------------- */
-renderPresets();
-initFFmpeg();
-
-</script>
+    /* ────────────────────────────────────
+       BOOT
+    ──────────────────────────────────── */
+    renderModes();
+    initPillGroups();
+    initFFmpeg();
+  </script>
 </body>
 </html>
